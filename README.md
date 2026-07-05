@@ -11,8 +11,8 @@ on a balanced dataset of N=50 videos across four prompt variants (Baseline, +Ind
 
 ```
 .
-├── Gemini.py              # Inference — Gemini 3 Flash (Google Files API)
-├── Qwen.py                # Inference — Qwen 3.5 (DashScope, fps=2)
+├── gemini.py               # Inference — Gemini 3 Flash (Google Files API)
+├── qwen.py                # Inference — Qwen 3.5 (DashScope, fps=2)
 ├── kimi.py                # Inference — Kimi k2.5 (Moonshot Files API)
 ├── seed.py                # Inference — Seed 2.0 Lite (OpenRouter, Base64)
 ├── main.py                # Entry point: runs the full evaluation pipeline
@@ -65,8 +65,8 @@ Set the following API keys as environment variables before running the inference
 
 | Variable | Used by |
 |---|---|
-| `GEMINI_API_KEY` | Gemini.py |
-| `QWEN_API_KEY` | Qwen.py |
+| `GEMINI_API_KEY` | gemini.py  |
+| `QWEN_API_KEY` | qwen.py |
 | `MOONSHOT_API_KEY` | kimi.py |
 | `OPENROUTER_API_KEY` | seed.py |
 
@@ -101,8 +101,8 @@ indicators_type  = "disabled" # all scripts: "enabled" / "disabled"
 Then run:
 
 ```bash
-python Gemini.py
-python Qwen.py
+python gemini.py 
+python qwen.py
 python kimi.py
 python seed.py
 ```
