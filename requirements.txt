@@ -5,32 +5,32 @@
 # ============================================================
 
 # ----- Inference: Gemini -----
-google-generativeai>=1.0.0
+google-genai==1.49.0
 
 # ----- Inference: Qwen -----
-dashscope>=1.20.0
+dashscope==1.25.0
 
 # ----- Inference: Kimi & Seed (OpenAI-compatible) -----
-openai>=1.50.0
+openai==2.28.0
 
 # ----- Video validation (all inference scripts) -----
-opencv-python>=4.9.0
+opencv-python==4.12.0.88
 
 # ----- Evaluation pipeline: data handling -----
-pandas>=2.2.0
-numpy>=1.26.0
-openpyxl>=3.1.2
+pandas==2.2.3
+numpy==2.2.6
+openpyxl==3.1.5
 
 # ----- Evaluation pipeline: statistics & ML -----
-scipy>=1.13.0
-scikit-learn>=1.4.0
-statsmodels>=0.14.6
+scipy==1.16.3
+scikit-learn==1.8.0
+statsmodels==0.14.6
 
 # ----- Evaluation pipeline: visualisation -----
-matplotlib>=3.8.0
-seaborn>=0.13.0
+matplotlib==3.10.8
+seaborn==0.13.2
 
 # ----- Evaluation pipeline: semantic analysis (SBERT) -----
 # sentence-transformers pulls in torch and transformers automatically
-sentence-transformers>=2.7.0
-torch>=2.2.0
+sentence-transformers==5.2.2
+torch==2.10.0
