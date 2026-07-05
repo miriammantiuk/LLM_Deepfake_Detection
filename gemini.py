@@ -50,8 +50,8 @@ videos_per_key = 20
 video_ordner = Path(r"C:\Users\miria\Deepfake_Detection\data\processed")
 
 # 2. Select model
-model = "gemini-3.1-flash-lite-preview"
-# model = "gemini-3-flash-preview"
+#model = "gemini-3.1-flash-lite-preview"
+model = "gemini-3-flash-preview"
 # model = "gemini-2.5-flash"
 # model = "gemini-2.5-pro"
 
