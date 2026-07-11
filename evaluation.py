@@ -340,7 +340,7 @@ def run_aggregation_and_benchmark():
     # --- PART 2: BENCHMARKING ---
     print(" -> Computing metrics (Mean ± Std) for various thresholds...")
     results = []
-    thresholds = [0.5, 0.6, 0.7, 0.8, 0.9]
+    thresholds = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 
     for run_label, df_run in iterate_runs(df_final):
         for model_name, group in df_run.groupby('base_model'):
