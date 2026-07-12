@@ -45,6 +45,25 @@ RUN_SUFFIXES = ["_1", "_2", "_3"]
 # Metadata columns used across all analyses
 META_COLS = ['dataset', 'gender', 'video_length', 'deepfake_category', 'deepfake_type', 'audio']
 
+# German display labels for metadata feature names (used in plot titles/axes)
+FEAT_LABELS = {
+    'dataset':            'Datensatz',
+    'gender':             'Geschlecht',
+    'video_length':       'Videolänge (Sek.)',
+    'deepfake_category':  'Deepfake-Kategorie',
+    'deepfake_type':      'Deepfake-Typ',
+    'audio':              'Audio',
+}
+
+# German display labels for categorical data values (used in plot tick labels only)
+CAT_LABELS = {
+    'man':          'männlich',
+    'woman':        'weiblich',
+    'No Deepfake':  'Kein Deepfake',
+    'True':         'Ja',
+    'False':        'Nein',
+}
+
 # ---------------------------------------------------------
 # KEYWORD ANALYSIS CONFIGURATION
 # ---------------------------------------------------------

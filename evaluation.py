@@ -170,28 +170,32 @@ def run_baseline_distribution_analysis(df_master, save_folder="Baseline_Distribu
             
         plt.figure(figsize=(7, 4))
         
+        feat_label = FEAT_LABELS.get(feat, feat)
+
         # Numerical features: histogram
         if pd.api.types.is_numeric_dtype(df_unique[feat]):
-            sns.histplot(data=df_unique, x=feat, discrete=True, kde=True, 
+            sns.histplot(data=df_unique, x=feat, discrete=True, kde=True,
              color='#4e79a7', edgecolor='white', linewidth=1.2)
-            plt.title(f'Basisverteilung (Numerisch): {feat} (N={n_videos})', fontweight='bold')
-            plt.xlabel(feat)
-        
+            plt.title(f'Verteilung: {feat_label} (N = {n_videos})', fontweight='bold')
+            plt.xlabel(feat_label)
+
         # Categorical features: count plot sorted by frequency
         else:
             order = df_unique[feat].value_counts().index
             ax = sns.countplot(data=df_unique, x=feat, order=order, palette='Set2')
-            
-            plt.title(f'Basisverteilung (Kategorisch): {feat} (N={n_videos})', fontweight='bold')
+
+            plt.title(f'Verteilung: {feat_label} (N = {n_videos})', fontweight='bold')
             plt.xlabel('')
+            ax.set_xticklabels([CAT_LABELS.get(t.get_text(), t.get_text())
+                                 for t in ax.get_xticklabels()])
             plt.xticks(rotation=30, ha='right')
-            
+
             # Annotate each bar with the exact count
             for p in ax.patches:
                 n_count = int(p.get_height())
-                ax.annotate(f'n={n_count}', 
+                ax.annotate(f'n={n_count}',
                             (p.get_x() + p.get_width() / 2., p.get_height()),
-                            ha='center', va='bottom', fontsize=10, 
+                            ha='center', va='bottom', fontsize=10,
                             color='black', xytext=(0, 3), textcoords='offset points')
 
         # Shared axis formatting
@@ -631,6 +635,8 @@ def generate_plots(df_master):
             sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', cbar=False, xticklabels=['Real', 'Fake'], yticklabels=['Real', 'Fake'])
             plot_label = get_plot_label(model_name)
             plt.title(f'Konfusionsmatrix: {plot_label}')
+            plt.xlabel('Vorhergesagte Klasse')
+            plt.ylabel('Wahre Klasse')
             plt.tight_layout()
             plt.savefig(os.path.join(run_folder, f'CM_{model_name}.png'))
             plt.close()
@@ -836,7 +842,7 @@ def run_feature_importance_analysis(df_master):
                           size=4, alpha=0.7, jitter=True, order=['Korrekt', 'Fehler'])
             ax.set_title(model, fontweight='bold')
             ax.set_xlabel('')
-            ax.set_ylabel(feat if idx == 0 else '')
+            ax.set_ylabel(FEAT_LABELS.get(feat, feat) if idx == 0 else '')
         for ax in axes_grid.flatten()[n:]:
             ax.set_visible(False)
         fig.suptitle(title, fontweight='bold')
@@ -877,12 +883,14 @@ def run_feature_importance_analysis(df_master):
             if n_cats <= 6:
                 for i, row in enumerate(df_prop.itertuples()):
                     ax.text(i, 103, f'n={int(row.N)}', ha='center', va='bottom',
-                            fontsize=9, color='gray')
+                            fontsize=12, color='gray')
             ax.set_title(model, fontweight='bold', pad=6)
             ax.set_xlabel('')
             ax.set_ylabel('Anteil (%)' if idx == 0 else '')
             ax.set_ylim(0, 118)
             ax.axhline(50, color='gray', linewidth=0.8, linestyle='--', alpha=0.6)
+            ax.set_xticklabels([CAT_LABELS.get(t.get_text(), t.get_text())
+                                 for t in ax.get_xticklabels()])
             plt.setp(ax.get_xticklabels(), rotation=tick_rotation, ha=tick_ha)
             if idx > 0:
                 ax.tick_params(left=False)
@@ -922,7 +930,7 @@ def run_feature_importance_analysis(df_master):
                           and df_run[feat].nunique() > 2)
             if is_numeric:
                 _plot_swarm(feat, models_ordered, df_run, save_dir,
-                            f'{run_label} – Verteilung „{feat}" nach Klassifikationsergebnis')
+                            f'{run_label} – Verteilung „{FEAT_LABELS.get(feat, feat)}" nach Klassifikationsergebnis')
             else:
                 categories = sorted(df_run[feat].dropna().unique().astype(str))
                 prop_dfs = {}
@@ -939,7 +947,7 @@ def run_feature_importance_analysis(df_master):
                     df_prop['Std'] = 0.0
                     prop_dfs[model] = df_prop
                 _plot_stacked_bar(feat, models_ordered, prop_dfs, categories, save_dir,
-                                  f'{run_label} – Klassifikationsergebnis nach „{feat}"')
+                                  f'{run_label} – Klassifikationsergebnis nach „{FEAT_LABELS.get(feat, feat)}"')
 
     # ── AVERAGED ACROSS RUNS ──────────────────────────────────────────────────
 
@@ -967,7 +975,7 @@ def run_feature_importance_analysis(df_master):
                     frames.append(tmp[['Model', feat, 'Outcome']])
                 df_long = pd.concat(frames, ignore_index=True)
                 _plot_swarm(feat, models_avg, df_long, save_dir_avg,
-                            f'Alle Runs – Verteilung „{feat}" nach Klassifikationsergebnis')
+                            f'Alle Runs – Verteilung „{FEAT_LABELS.get(feat, feat)}" nach Klassifikationsergebnis')
             else:
                 categories = sorted(df_base_all[feat].dropna().unique().astype(str))
                 prop_dfs = {}
@@ -992,7 +1000,7 @@ def run_feature_importance_analysis(df_master):
                                      'Fehler': 100.0 - mean_c, 'N': len(grp), 'Std': std_c})
                     prop_dfs[model] = pd.DataFrame(rows).set_index('Group')
                 _plot_stacked_bar(feat, models_avg, prop_dfs, categories, save_dir_avg,
-                                  f'Alle Runs – Klassifikationsergebnis nach „{feat}" (Mittelwert)')
+                                  f'Alle Runs – Klassifikationsergebnis nach „{FEAT_LABELS.get(feat, feat)}" (Mittelwert)')
 
 
 def run_feature_analysis(df_master):
@@ -1060,20 +1068,24 @@ def run_feature_analysis(df_master):
                         )
 
                         
-                        plt.title(f'{run_label}: {feat} – F1-Score nach Gruppe')
+                        plt.title(f'{run_label}: {FEAT_LABELS.get(feat, feat)} – F1-Score nach Gruppe')
                         plt.ylabel('F1-Score (%)')
                         plt.xlabel('')
+                        ax_bar = plt.gca()
+                        ax_bar.set_xticklabels([CAT_LABELS.get(t.get_text(), t.get_text())
+                                                for t in ax_bar.get_xticklabels()])
                         plt.ylim(0, 100)
                         plt.legend(title='Modell', bbox_to_anchor=(1.05, 1), loc='upper left')
                         plt.grid(axis='y', linestyle='--', alpha=0.7)
                         plt.tight_layout()
                         plt.savefig(os.path.join(run_folder, f'Feature_Analysis_{feat}_Bar.png'))
                         plt.close()
-                        
+
                     else:
                         plt.figure(figsize=(10, len(pivot)*0.5 + 2))
+                        pivot.columns = [CAT_LABELS.get(c, c) for c in pivot.columns]
                         sns.heatmap(pivot, annot=True, cmap='RdYlGn', fmt='.1f', vmin=0, vmax=100)
-                        plt.title(f'{run_label}: {feat} – F1-Score nach Gruppe')
+                        plt.title(f'{run_label}: {FEAT_LABELS.get(feat, feat)} – F1-Score nach Gruppe')
                         plt.tight_layout()
                         plt.savefig(os.path.join(run_folder, f'Feature_Analysis_{feat}_Heatmap.png'))
                         plt.close()
@@ -1117,10 +1129,10 @@ def run_feature_analysis(df_master):
                                edgecolor='black',
                                yerr=stds, capsize=3, error_kw={'elinewidth': 1})
                     ax.set_xticks(x + width * (len(models_p) - 1) / 2)
-                    ax.set_xticklabels(groups)
+                    ax.set_xticklabels([CAT_LABELS.get(g, g) for g in groups])
                     ax.set_ylabel('F1-Score (%)')
                     ax.set_ylim(0, 105)
-                    ax.set_title(f'Alle Runs: {feat} – F1-Score nach Gruppe (μ ± σ)')
+                    ax.set_title(f'Alle Runs: {FEAT_LABELS.get(feat, feat)} – F1-Score nach Gruppe (μ ± σ)')
                     ax.legend(title='Modell', bbox_to_anchor=(1.05, 1), loc='upper left')
                     ax.grid(axis='y', linestyle='--', alpha=0.7)
                     plt.tight_layout()
@@ -1130,9 +1142,10 @@ def run_feature_analysis(df_master):
                 else:
                     annot = (pivot_mean.round(1).astype(str) + '\n±'
                              + pivot_std.round(1).astype(str))
+                    pivot_mean.columns = [CAT_LABELS.get(c, c) for c in pivot_mean.columns]
                     plt.figure(figsize=(10, len(pivot_mean) * 0.5 + 2))
                     sns.heatmap(pivot_mean, annot=annot, cmap='RdYlGn', fmt='', vmin=0, vmax=100)
-                    plt.title(f'Alle Runs: {feat} – F1-Score nach Gruppe (μ ± σ)')
+                    plt.title(f'Alle Runs: {FEAT_LABELS.get(feat, feat)} – F1-Score nach Gruppe (μ ± σ)')
                     plt.tight_layout()
                     plt.savefig(os.path.join(save_dir_avg,
                                              f'Feature_Analysis_{feat}_Heatmap_Mean.png'))
@@ -1215,9 +1228,10 @@ def run_fairness_analysis(df_master):
                     subset = run_data[run_data['Feature'] == feat]
                     pivot = subset.pivot(index='Display_Name', columns='Group', values='Diff to Global')
                     pivot.index = [get_plot_label(model) for model in pivot.index]
+                    pivot.columns = [CAT_LABELS.get(c, c) for c in pivot.columns]
                     plt.figure(figsize=(10, len(pivot)*0.5 + 2))
                     sns.heatmap(pivot, annot=True, cmap='RdBu', center=0, fmt='.1f')
-                    plt.title(f'{run_label}: Bias nach {feat}')
+                    plt.title(f'{run_label}: Bias nach {FEAT_LABELS.get(feat, feat)}')
                     plt.tight_layout()
                     plt.savefig(os.path.join(run_folder, f'Fairness_Bias_{feat}.png'))
                     plt.close()
@@ -1243,11 +1257,13 @@ def run_fairness_analysis(df_master):
                 pivot_std  = subset.pivot(index='Display_Name', columns='Group', values='Std')
                 pivot_mean = pivot_mean.sort_index(key=lambda x: x.str.lower())
                 pivot_std  = pivot_std.reindex(pivot_mean.index).fillna(0)
+                pivot_mean.columns = [CAT_LABELS.get(c, c) for c in pivot_mean.columns]
+                pivot_std.columns  = pivot_mean.columns
                 annot = (pivot_mean.round(1).astype(str) + '\n±'
                          + pivot_std.round(1).astype(str))
                 plt.figure(figsize=(10, len(pivot_mean) * 0.5 + 2))
                 sns.heatmap(pivot_mean, annot=annot, cmap='RdBu', center=0, fmt='')
-                plt.title(f'Alle Runs: Verzerrung nach {feat} (μ ± σ)')
+                plt.title(f'Alle Runs: Bias nach {FEAT_LABELS.get(feat, feat)} (μ ± σ)')
                 plt.tight_layout()
                 plt.savefig(os.path.join(save_dir_avg, f'Fairness_Bias_{feat}_Mean.png'))
                 plt.close()
@@ -1905,7 +1921,8 @@ def plot_model_comparison_heatmap(model_texts, clustered_df, save_folder, metric
         df_heat, annot=True, fmt='.3f', cmap='YlOrRd',
         linewidths=0.4, cbar_kws={'label': f'{metric}-Rate (Nennungen pro Text)'}
     )
-    plt.title(f'Modellvergleich: {metric}-Rate je {level} (aggregiert über alle Runs)')
+    level_label = {'level_2': 'L2-Region', 'level_3': 'L3-Kategorie'}.get(level, level)
+    plt.title(f'Modellvergleich: {metric}-Rate je {level_label} (aggregiert über alle Runs)')
     plt.xlabel('')
     plt.ylabel('')
     plt.xticks(rotation=30, ha='right')
@@ -1926,7 +1943,8 @@ def plot_chapter_overview_heatmap(model_texts, clustered_df, save_folder):
     """
     lookup = _build_lookup(clustered_df)
 
-    L2_ORDER = ['Face', 'Background', 'Body', 'Audio']
+    L2_ORDER        = ['Face', 'Background', 'Body', 'Audio']
+    L2_ORDER_LABELS = ['Gesicht', 'Hintergrund', 'Körper', 'Audio']
     metrics   = ['TP', 'FP', 'FN']
     titles    = ['TP-Rate\n(korrekte Deepfake-Erkennung)',
                  'FP-Rate\n(Fehlalarme bei echten Videos)',
@@ -1982,7 +2000,7 @@ def plot_chapter_overview_heatmap(model_texts, clustered_df, save_folder):
         im = ax.imshow(df_plot.values, aspect='auto', cmap=cmap, vmin=0)
 
         ax.set_xticks(range(len(L2_ORDER)))
-        ax.set_xticklabels(L2_ORDER, fontsize=11, rotation=30, ha='right')
+        ax.set_xticklabels(L2_ORDER_LABELS, fontsize=11, rotation=30, ha='right')
         ax.set_yticks(range(len(df_plot)))
         ax.set_yticklabels(df_plot.index, fontsize=10)
         ax.set_title(title, pad=8)
@@ -2420,7 +2438,7 @@ def run_inter_model_similarity(df_master):
 
         legend_variants = [
             Line2D([0], [0], marker=m, color='gray', linestyle='None',
-                   markersize=8, label=f'Baseline{v}' if v == '' else v)
+                   markersize=8, label=f'Basis{v}' if v == '' else v)
             for v, m in VARIANT_MARKERS.items()
         ]
         ax.legend(handles=legend_variants, title='Prompt-Variante', loc='lower right')
