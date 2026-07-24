@@ -20,7 +20,7 @@ client = OpenAI(
 model = "bytedance-seed/seed-2.0-lite"
 
 # Thinking configuration
-thinking_type = False  # True = reasoning enabled, False = disabled
+thinking_type = True  # True = reasoning enabled, False = disabled
 
 # Indicators configuration
 indicators_type = "disabled"  # "enabled" for indicators prompt, "disabled" for baseline

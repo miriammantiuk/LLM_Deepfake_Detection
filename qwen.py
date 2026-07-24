@@ -20,7 +20,7 @@ model='qwen3.5-397b-a17b'
 enable_thinking = True  # True = reasoning enabled, False = disabled
 
 # Indicators configuration
-indicators_type = "disabled"  # "enabled" for indicators prompt, "disabled" for baseline
+indicators_type = "enabled"  # "enabled" for indicators prompt, "disabled" for baseline
 
 suffix_parts = []
 if enable_thinking:
@@ -92,7 +92,7 @@ prompt_indicators = """<role>
 
 # Path to videos
 video_ordner = Path(r"C:\Users\miria\Deepfake_Detection\data\processed")
-output_datei = Path(rf"C:\Users\miria\Deepfake_Detection\{model}{suffix}_3.json")
+output_datei = Path(rf"C:\Users\miria\Deepfake_Detection\{model}{suffix}_2.json")
 
 alle_ergebnisse = []
 vorhandene_video_ids = set()
@@ -162,7 +162,9 @@ for video_pfad in video_ordner.glob("**/*.mp4"):
                 response_text = response_text[4:].strip()
 
         result = json.loads(response_text)
+        result["video_id"] = video_id  # override model-returned id with actual filename
         alle_ergebnisse.append(result)
+        vorhandene_video_ids.add(video_id)
         print("✓ Successfully parsed")
 
         # Save incrementally after each successful video
