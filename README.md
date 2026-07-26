@@ -20,8 +20,8 @@ on a balanced dataset of N=50 videos across four prompt variants (Baseline, +Ind
 ├── config.py              # Global constants (model names, paths, plot style)
 ├── metrics.py             # Core metric functions (accuracy, F1, ROC AUC, …)
 ├── api_keys.json          # Optional: Gemini API keys for rotation, alternative to GEMINI_API_KEY (not included in repository)
-├── dataset_info.xlsx      # Ground truth labels and video metadata
-├── <model>_<run>.json     # Inference outputs, one file per model variant × run
+├── dataset_info.xlsx      # Ground truth labels and video metadata (not included in repository)
+├── <model>_<run>.json     # Inference outputs, one file per model variant × run (not included in repository)
 ├── data/
 │   ├── processed/         # Input videos (not included in repository)
 │   └── raw/               # Raw source material (not included in repository)
