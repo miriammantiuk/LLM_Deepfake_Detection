@@ -19,6 +19,7 @@ on a balanced dataset of N=50 videos across four prompt variants (Baseline, +Ind
 ├── evaluation.py          # All analysis functions (benchmark, fairness, NLP, …)
 ├── config.py              # Global constants (model names, paths, plot style)
 ├── metrics.py             # Core metric functions (accuracy, F1, ROC AUC, …)
+├── api_keys.json          # Optional: Gemini API keys for rotation, alternative to GEMINI_API_KEY (not included in repository)
 ├── dataset_info.xlsx      # Ground truth labels and video metadata
 ├── <model>_<run>.json     # Inference outputs, one file per model variant × run
 ├── data/
@@ -65,10 +66,19 @@ Set the following API keys as environment variables before running the inference
 
 | Variable | Used by |
 |---|---|
-| `GEMINI_API_KEY` | gemini.py  |
+| `GEMINI_API_KEY` | gemini.py |
 | `QWEN_API_KEY` | qwen.py |
 | `MOONSHOT_API_KEY` | kimi.py |
 | `OPENROUTER_API_KEY` | seed.py |
+
+Alternatively, `gemini.py` can read multiple API keys from an `api_keys.json` file in the
+project root, e.g. for automatic key rotation on quota errors:
+
+```json
+{"keys": ["key1", "key2", "..."]}
+```
+
+If `GEMINI_API_KEY` is set, it takes precedence over `api_keys.json`.
 
 ---
 
@@ -77,8 +87,9 @@ Set the following API keys as environment variables before running the inference
 Place the videos under `data/processed/`.
 
 A `dataset_info.xlsx` file with ground truth labels and metadata
-(columns: `video_id`, `label`, `dataset`, `gender`, `video_length`,
-`deepfake_category`, `deepfake_type`, `audio`) must be placed in the project root.
+(columns: `video_id`, `deepfake`, `dataset`, `gender`, `video_length`,
+`deepfake_category`, `deepfake_type`, `video_info`, `audio`) must be placed in the project root.
+`deepfake` holds the ground-truth label (`Real`/`Fake`).
 
 ---
 

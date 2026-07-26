@@ -7,22 +7,26 @@ from pathlib import Path
 from google.genai import types
 
 # --- CONFIGURATION ---
-# Path to the JSON file containing API keys
-api_keys_file = Path("api_keys.json")
-
-# Check if the file exists
-if not api_keys_file.exists():
-    raise RuntimeError(f"API keys file '{api_keys_file}' not found. Create a JSON file with the format: {{'keys': ['key1', 'key2', ...]}}")
-
-# Load API keys from the JSON file
-try:
-    with open(api_keys_file, 'r', encoding='utf-8') as f:
-        keys_data = json.load(f)
-    valid_keys = keys_data.get("keys", [])
-    if not valid_keys or not isinstance(valid_keys, list):
-        raise RuntimeError("Invalid format in api_keys.json. Expected: {'keys': ['key1', 'key2', ...]}")
-except json.JSONDecodeError as e:
-    raise RuntimeError(f"Error loading API keys file: {e}")
+# API key(s): either a single key via the GEMINI_API_KEY environment variable,
+# or multiple keys via an api_keys.json file (for automatic rotation on quota errors).
+env_key = os.getenv("GEMINI_API_KEY")
+if env_key:
+    valid_keys = [env_key.strip()]
+else:
+    api_keys_file = Path("api_keys.json")
+    if not api_keys_file.exists():
+        raise RuntimeError(
+            f"No API key found. Either set the GEMINI_API_KEY environment variable, "
+            f"or create '{api_keys_file}' with the format: {{'keys': ['key1', 'key2', ...]}}"
+        )
+    try:
+        with open(api_keys_file, 'r', encoding='utf-8') as f:
+            keys_data = json.load(f)
+        valid_keys = keys_data.get("keys", [])
+        if not valid_keys or not isinstance(valid_keys, list):
+            raise RuntimeError("Invalid format in api_keys.json. Expected: {'keys': ['key1', 'key2', ...]}")
+    except json.JSONDecodeError as e:
+        raise RuntimeError(f"Error loading API keys file: {e}")
 
 # Load the first API key
 current_key_index = 0
