@@ -1474,7 +1474,7 @@ def run_intra_model_consistency_check(df_master):
     plt.title('Konsistenz der Begründungen: Verteilung (SBERT)')
     plt.ylabel('Konsistenz-Score')
     plt.ylim(0, 1.1)
-    plt.xticks(rotation=45)
+    plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
     plt.tight_layout()
     plt.savefig(os.path.join(base_plot_folder, 'Model_Consistency_Boxplot.png'))
     plt.close()
@@ -1486,7 +1486,7 @@ def run_intra_model_consistency_check(df_master):
     model_colors = [get_model_color(model) for model in summary.index]
     
     plt.bar(x_pos, summary['mean'], yerr=summary['std'], align='center', alpha=0.8, ecolor='black', capsize=10, color=model_colors)
-    plt.xticks(x_pos, summary.index, rotation=45)
+    plt.xticks(x_pos, summary.index, rotation=45, ha='right', rotation_mode='anchor')
     plt.ylabel('Mittlere semantische Konsistenz (0–1)')
     plt.title('Vorhersage-Stabilität der Modelle (Mittelwert ± Std.-Abw.)')
     plt.ylim(0, 1.1)
@@ -1704,12 +1704,18 @@ def _build_shared_vectorizer(groups: dict, max_features=150):
 
 
 def _counts_from_matrix(mat, cv, n_texts, normalize=False):
-    """Sums a sparse Matrix to a keyword→count DataFrame."""
+    """Reduces a sparse text x keyword count Matrix to a keyword→value DataFrame.
+
+    normalize=True: percentage of texts that mention the keyword at least once
+    (0-100), i.e. presence per text, not repeated mentions within one text.
+    normalize=False: raw total mention count across all texts.
+    """
     if mat is None or n_texts == 0:
         return pd.DataFrame(columns=['keyword', 'count'])
-    counts = mat.sum(axis=0).A1
     if normalize:
-        counts = counts / n_texts
+        counts = (mat > 0).sum(axis=0).A1 / n_texts * 100
+    else:
+        counts = mat.sum(axis=0).A1
     return pd.DataFrame({'keyword': cv.get_feature_names_out(), 'count': counts})
 
 
@@ -1732,15 +1738,19 @@ def _extract_texts(model_df):
     return {k: model_df[m]['justification'].dropna().tolist() for k, m in masks.items()}
 
 
-def plot_grouped_rates(df_kw, group_col, model_name, run_label, save_folder, level_name, top_n=20):
-    """Grouped bar chart of normalised mention rates per outcome group.
+def plot_grouped_rates(df_kw, group_col, model_name, run_label, save_folder, level_name, top_n=20, xlim=None):
+    """Grouped bar chart of the share of texts mentioning a keyword/region, per outcome group.
 
     Each group (TP/FP/FN/TN) has its own bar and its own denominator, because
     group sizes differ across models. A longer FP bar for 'Face' means the
     model mentions face keywords more often in false-positive texts.
+    Values are percentages (0-100): for group_col='keyword' this is the share
+    of texts mentioning that exact keyword; for aggregated levels (L1/L2/L3)
+    it is averaged across the constituent keywords, so it stays on the same
+    0-100 scale instead of growing with the number of keywords in a bucket.
     """
     cols = [c for c in ['TP', 'FP', 'FN', 'TN'] if c in df_kw.columns]
-    df = df_kw.groupby(group_col)[cols].sum().reset_index()
+    df = df_kw.groupby(group_col)[cols].mean().reset_index()
     df['total'] = df[cols].sum(axis=1)
     df = df[df['total'] > 0].nlargest(top_n, 'total').sort_values('total')
 
@@ -1756,7 +1766,7 @@ def plot_grouped_rates(df_kw, group_col, model_name, run_label, save_folder, lev
 
     _, ax = plt.subplots(figsize=(10, max(4, len(df) * 0.7 + 1)))
 
-    global_max = df[cols].max().max()
+    scale_ref = xlim if xlim is not None else df[cols].max().max()
     y = range(len(labels))
     for i, c in enumerate(cols):
         offsets = [pos + (i - n_groups / 2 + 0.5) * bar_height for pos in y]
@@ -1764,14 +1774,18 @@ def plot_grouped_rates(df_kw, group_col, model_name, run_label, save_folder, lev
         bars = ax.barh(offsets, vals, height=bar_height, color=palette[c], label=c)
         for bar, val in zip(bars, vals):
             if val > 0:
-                ax.text(val + global_max * 0.01, bar.get_y() + bar.get_height() / 2,
-                        f'{val:.2f}', va='center', fontsize=9, color=palette[c])
+                ax.text(val + scale_ref * 0.01, bar.get_y() + bar.get_height() / 2,
+                        f'{val:.1f}%', va='center', fontsize=12, color=palette[c])
+
+    if xlim is not None:
+        ax.set_xlim(0, xlim)
 
     ax.set_yticks(list(y))
-    ax.set_yticklabels(labels)
-    ax.set_xlabel('Erwähnungsrate (Nennungen pro Text, normalisiert)')
-    ax.set_title(f"{plot_label} | {run_label} | {level_name}")
-    ax.legend(loc='lower right')
+    ax.set_yticklabels(labels, fontsize=13)
+    ax.set_xlabel('Anteil der Texte mit Erwähnung (%)', fontsize=14)
+    ax.set_title(f"{plot_label} | {run_label} | {level_name}", fontsize=15)
+    ax.tick_params(axis='x', labelsize=13)
+    ax.legend(loc='lower right', fontsize=13)
     ax.grid(axis='x', linestyle='--', alpha=0.3)
     plt.tight_layout()
 
@@ -1780,12 +1794,17 @@ def plot_grouped_rates(df_kw, group_col, model_name, run_label, save_folder, lev
     plt.close()
 
 
-def plot_diverging_bars(df_kw, group_col, model_name, run_label, save_folder, level_name, top_n=20):
+def plot_diverging_bars(df_kw, group_col, model_name, run_label, save_folder, level_name, top_n=20, xlim=None):
     """Diverging bar chart: TP bars extend right (green), FP bars left (red).
 
     Immediately highlights which keywords are TP-characteristic vs FP-characteristic.
+    Values are the percentage of texts mentioning the keyword/region (0-100);
+    aggregated levels (L1/L2/L3) average across constituent keywords, so the
+    scale stays 0-100 regardless of how many keywords fall into a bucket.
+    xlim: if set, fixes the x-axis to [-xlim, xlim] instead of auto-scaling to the
+    data max (useful to keep multiple charts visually comparable in scale).
     """
-    df = df_kw.groupby(group_col)[['TP', 'FP']].sum().reset_index()
+    df = df_kw.groupby(group_col)[['TP', 'FP']].mean().reset_index()
     df['total'] = df['TP'] + df['FP']
     df = df[df['total'] > 0].nlargest(top_n, 'total').sort_values('total')
 
@@ -1796,6 +1815,7 @@ def plot_diverging_bars(df_kw, group_col, model_name, run_label, save_folder, le
     safe_name  = re.sub(r'[^\w\-_]', '_', model_name)
     labels     = df[group_col].tolist()
     max_val    = df[['TP', 'FP']].max().max()
+    scale_ref  = xlim if xlim is not None else max_val
 
     _, ax = plt.subplots(figsize=(11, max(4, len(df) * 0.55 + 1)))
 
@@ -1803,24 +1823,112 @@ def plot_diverging_bars(df_kw, group_col, model_name, run_label, save_folder, le
     ax.barh(labels, -df['FP'].values, color='#de2d26', label='FP', zorder=2)
     ax.axvline(0, color='black', linewidth=1, zorder=3)
 
-    offset = max_val * 0.015
+    offset = scale_ref * 0.015
     for idx, row in enumerate(df.itertuples()):
         if row.TP > 0:
-            ax.text(row.TP + offset, idx, f'{row.TP:.2f}',
-                    va='center', fontsize=10, color='#2ca25f')
+            ax.text(row.TP + offset, idx, f'{row.TP:.1f}%',
+                    va='center', fontsize=13, color='#2ca25f')
         if row.FP > 0:
-            ax.text(-row.FP - offset, idx, f'{row.FP:.2f}',
-                    va='center', ha='right', fontsize=10, color='#de2d26')
+            ax.text(-row.FP - offset, idx, f'{row.FP:.1f}%',
+                    va='center', ha='right', fontsize=13, color='#de2d26')
 
-    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f'{abs(x):.2f}'))
-    ax.set_xlabel('← FP  |  TP →')
-    ax.set_title(f"{plot_label} | {run_label} | {level_name}")
-    ax.legend(loc='lower right')
+    if xlim is not None:
+        ax.set_xlim(-xlim, xlim)
+
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f'{abs(x):.0f}%'))
+    ax.set_xlabel('← FP  |  TP →\n(Anteil der Texte mit Erwähnung des Keywords in %)', fontsize=14)
+    ax.set_title(f"{plot_label} | {run_label} | {level_name}", fontsize=15)
+    ax.tick_params(axis='both', labelsize=13)
+    ax.legend(loc='lower right', fontsize=13)
     ax.grid(axis='x', linestyle='--', alpha=0.4, zorder=1)
     plt.tight_layout()
 
     filename = f"{safe_name}_diverging_{level_name}_{run_label}.png"
     plt.savefig(os.path.join(save_folder, filename), dpi=200)
+    plt.close()
+
+
+# Distinct color per L2 region, used only for the vertical region labels
+_L2_REGION_COLORS = {'Face': '#8e44ad', 'Background': '#2980b9', 'Body': '#d35400', 'Audio': '#16a085'}
+
+
+def plot_diverging_bars_by_region(df_kw, model_name, run_label, save_folder, top_n_per_region=8, xlim=100):
+    """Diverging bar chart of all L3 subregions in a single plot, grouped by L2
+    region (Face/Background/Body/Audio), for direct cross-region comparison.
+
+    Rows are grouped by level_2 so regions stay visually separated (separator
+    lines + a vertical region label next to the L3 tick labels) rather than
+    sorted purely by TP/FP value, which would scatter regions across the
+    chart and defeat the comparison. Blocks are ordered by total region
+    magnitude (descending, top to bottom); within a block, subregions are
+    sorted by magnitude too. Values are % of texts mentioning the subregion
+    (mean across its keywords).
+    """
+    df = df_kw.groupby(['level_2', 'level_3'])[['TP', 'FP']].mean().reset_index()
+    df['total'] = df['TP'] + df['FP']
+    df = df[df['total'] > 0]
+    if df.empty:
+        return
+
+    # Keep only the top-N subregions per region for readability
+    df = df.groupby('level_2', group_keys=False).apply(
+        lambda g: g.nlargest(top_n_per_region, 'total'))
+
+    # Sort so the largest region's largest subregion ends up at the top of the
+    # chart (barh draws row 0 at the bottom, last row at the top)
+    region_totals = df.groupby('level_2')['total'].sum()
+    df['region_total'] = df['level_2'].map(region_totals)
+    df = df.sort_values(['region_total', 'total'], ascending=[True, True]).reset_index(drop=True)
+
+    plot_label = get_plot_label(model_name)
+    safe_name  = re.sub(r'[^\w\-_]', '_', model_name)
+    labels     = df['level_3'].tolist()
+
+    _, ax = plt.subplots(figsize=(11, max(5, len(df) * 0.5 + 1)))
+
+    ax.barh(labels, df['TP'].values,  color='#2ca25f', label='TP', zorder=2)
+    ax.barh(labels, -df['FP'].values, color='#de2d26', label='FP', zorder=2)
+    ax.axvline(0, color='black', linewidth=1, zorder=3)
+
+    offset = xlim * 0.015
+    for idx, row in enumerate(df.itertuples()):
+        if row.TP > 0:
+            ax.text(row.TP + offset, idx, f'{row.TP:.1f}%',
+                    va='center', fontsize=11, color='#2ca25f')
+        if row.FP > 0:
+            ax.text(-row.FP - offset, idx, f'{row.FP:.1f}%',
+                    va='center', ha='right', fontsize=11, color='#de2d26')
+
+    # Region separator lines; L3 tick labels stay black (no color-coding)
+    for idx in range(1, len(df)):
+        if df.loc[idx, 'level_2'] != df.loc[idx - 1, 'level_2']:
+            ax.axhline(idx - 0.5, color='black', linewidth=1, alpha=0.6, zorder=3)
+
+    # Vertical region label (English name) next to each block's L3 labels,
+    # replacing a separate legend for the region colors
+    for region in df['level_2'].unique():
+        rows = df.index[df['level_2'] == region]
+        center = (rows.min() + rows.max()) / 2
+        ax.text(-0.32, center, region, transform=ax.get_yaxis_transform(),
+                rotation=90, va='center', ha='center', fontsize=13,
+                fontweight='bold', color=_L2_REGION_COLORS.get(region, 'black'))
+
+    ax.set_xlim(-xlim, xlim)
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f'{abs(x):.0f}%'))
+    ax.set_xlabel('← FP  |  TP →\n(Anteil der Texte mit Erwähnung des Keywords in %)', fontsize=14)
+    ax.set_title(f"{plot_label} | {run_label} | L3-Subregionen (alle Bereiche)", fontsize=15)
+    ax.tick_params(axis='both', labelsize=12, colors='black')
+    ax.grid(axis='x', linestyle='--', alpha=0.4, zorder=1)
+
+    outcome_handles = [
+        Line2D([0], [0], marker='s', color='none', markerfacecolor='#2ca25f', markersize=10, label='TP'),
+        Line2D([0], [0], marker='s', color='none', markerfacecolor='#de2d26', markersize=10, label='FP'),
+    ]
+    ax.legend(handles=outcome_handles, loc='lower right', fontsize=11)
+    plt.tight_layout()
+
+    filename = f"{safe_name}_diverging_L3_AllRegions_{run_label}.png"
+    plt.savefig(os.path.join(save_folder, filename), dpi=200, bbox_inches='tight')
     plt.close()
 
 
@@ -1830,7 +1938,8 @@ def plot_keywords_hierarchical(groups, model_name, run_label, save_folder, clust
     Args:
         groups: dict with keys 'TP', 'FP', 'FN', 'TN', each a list of texts.
 
-    All rates are normalised (mentions per text) for cross-group comparability.
+    All rates are percentages of texts mentioning the keyword/region at least
+    once (0-100), for cross-group comparability.
     """
     cv, matrices = _build_shared_vectorizer(groups)
     if cv is None:
@@ -1848,9 +1957,16 @@ def plot_keywords_hierarchical(groups, model_name, run_label, save_folder, clust
         return
 
     # L1/L2 overview: grouped rates and TP vs FP diverging chart
-    plot_grouped_rates(df_kw, 'level_1', model_name, run_label, save_folder, 'L1_Modality',  top_n=5)
-    plot_grouped_rates(df_kw, 'level_2', model_name, run_label, save_folder, 'L2_Regions',   top_n=10)
-    plot_diverging_bars(df_kw,   'level_2', model_name, run_label, save_folder, 'L2_Regions',   top_n=10)
+    # xlim=100 fixes the scale to the metric's true bound (% of texts), for direct
+    # comparability across L1/L2/L3 charts (L4/keyword stays auto-scaled: finest
+    # granularity, not aggregated, so no explosion risk and auto-scale reads better)
+    plot_grouped_rates(df_kw, 'level_1', model_name, run_label, save_folder, 'L1_Modality',  top_n=5,  xlim=100)
+    plot_grouped_rates(df_kw, 'level_2', model_name, run_label, save_folder, 'L2_Regions',   top_n=10, xlim=100)
+    plot_diverging_bars(df_kw,   'level_2', model_name, run_label, save_folder, 'L2_Regions',   top_n=10, xlim=100)
+
+    # All L3 subregions in one chart, grouped by L2 region, for direct
+    # Face/Background/Body/Audio comparison
+    plot_diverging_bars_by_region(df_kw, model_name, run_label, save_folder)
 
     # Detailed L3/L4 breakdown per L2 category
     for l2_name, df_l2 in df_kw.groupby('level_2'):
@@ -1858,12 +1974,13 @@ def plot_keywords_hierarchical(groups, model_name, run_label, save_folder, clust
             continue
         safe_l2 = l2_name.replace('/', '_')
         plot_grouped_rates(df_l2, 'level_3', model_name, run_label, save_folder,
-                              f'L3_Subregion_{safe_l2}', top_n=15)
+                              f'L3_Subregion_{safe_l2}', top_n=15, xlim=100)
         plot_grouped_rates(df_l2, 'keyword',  model_name, run_label, save_folder,
                               f'L4_Keywords_{safe_l2}',  top_n=20)
         # Diverging chart: TP vs FP for quick comparison (FN excluded)
+        # xlim=100 matches the L2_Regions diverging chart (both bounded 0-100%)
         plot_diverging_bars(df_l2, 'level_3', model_name, run_label, save_folder,
-                            f'L3_Subregion_{safe_l2}', top_n=15)
+                            f'L3_Subregion_{safe_l2}', top_n=15, xlim=100)
         plot_diverging_bars(df_l2, 'keyword',  model_name, run_label, save_folder,
                             f'L4_Keywords_{safe_l2}',  top_n=20)
 
@@ -1918,14 +2035,16 @@ def plot_model_comparison_heatmap(model_texts, clustered_df, save_folder, metric
     fig_w = max(10, len(df_heat.columns) * 1.2 + 2)
     plt.figure(figsize=(fig_w, fig_h))
     sns.heatmap(
-        df_heat, annot=True, fmt='.3f', cmap='YlOrRd',
-        linewidths=0.4, cbar_kws={'label': f'{metric}-Rate (Nennungen pro Text)'}
+        df_heat, annot=True, fmt='.1f', cmap='YlOrRd', annot_kws={'fontsize': 12},
+        vmin=0, vmax=100, linewidths=0.4,
+        cbar_kws={'label': f'{metric}-Rate (% der Texte mit Erwähnung)'}
     )
     level_label = {'level_2': 'L2-Region', 'level_3': 'L3-Kategorie'}.get(level, level)
-    plt.title(f'Modellvergleich: {metric}-Rate je {level_label} (aggregiert über alle Runs)')
+    plt.title(f'Modellvergleich: {metric}-Rate je {level_label} (aggregiert über alle Runs)', fontsize=16)
     plt.xlabel('')
     plt.ylabel('')
-    plt.xticks(rotation=30, ha='right')
+    plt.xticks(rotation=30, ha='right', fontsize=13)
+    plt.yticks(fontsize=13)
     plt.tight_layout()
 
     fname = os.path.join(save_folder, f'model_comparison_heatmap_{metric}_{level}.png')
@@ -1997,13 +2116,13 @@ def plot_chapter_overview_heatmap(model_texts, clustered_df, save_folder):
 
     for ax, metric, title, cmap in zip(axes, metrics, titles, cmaps):
         df_plot = dfs[metric]
-        im = ax.imshow(df_plot.values, aspect='auto', cmap=cmap, vmin=0)
+        im = ax.imshow(df_plot.values, aspect='auto', cmap=cmap, vmin=0, vmax=100)
 
         ax.set_xticks(range(len(L2_ORDER)))
-        ax.set_xticklabels(L2_ORDER_LABELS, fontsize=11, rotation=30, ha='right')
+        ax.set_xticklabels(L2_ORDER_LABELS, fontsize=14, rotation=30, ha='right')
         ax.set_yticks(range(len(df_plot)))
-        ax.set_yticklabels(df_plot.index, fontsize=10)
-        ax.set_title(title, pad=8)
+        ax.set_yticklabels(df_plot.index, fontsize=13)
+        ax.set_title(title, pad=8, fontsize=15)
 
         # White separator lines between model families
         prev_fam = None
@@ -2014,19 +2133,21 @@ def plot_chapter_overview_heatmap(model_texts, clustered_df, save_folder):
                 ax.axhline(i - 0.5, color='white', linewidth=2)
             prev_fam = fam
 
-        # Annotate cell values
+        # Annotate cell values (threshold relative to the fixed 0-100 color scale)
         for r in range(df_plot.shape[0]):
             for c in range(df_plot.shape[1]):
                 val = df_plot.values[r, c]
-                text_color = 'white' if val > df_plot.values.max() * 0.6 else 'black'
-                ax.text(c, r, f'{val:.2f}', ha='center', va='center',
-                        fontsize=9, color=text_color)
+                text_color = 'white' if val > 60 else 'black'
+                ax.text(c, r, f'{val:.1f}', ha='center', va='center',
+                        fontsize=12, color=text_color)
 
-        plt.colorbar(im, ax=ax, shrink=0.6,
-                     label='Ø Nennungen pro Text')
+        cbar = plt.colorbar(im, ax=ax, shrink=0.6,
+                     label='Anteil Texte mit Erwähnung (%)')
+        cbar.ax.tick_params(labelsize=12)
+        cbar.set_label('Anteil Texte mit Erwähnung (%)', fontsize=13)
 
     fig.suptitle('Modellvergleich: Keyword-Erwähnungsraten je L2-Region (aggregiert über alle Runs)',
-                 fontweight='bold', y=1.01)
+                 fontweight='bold', y=1.01, fontsize=18)
     plt.tight_layout()
 
     fname = os.path.join(save_folder, 'chapter_overview_heatmap_L2.png')
@@ -2434,18 +2555,20 @@ def run_inter_model_similarity(df_master):
                        s=120, edgecolors='white', linewidths=0.8, zorder=3)
             ax.annotate(label, (coords[i, 0], coords[i, 1]),
                         textcoords='offset points', xytext=(6, 4),
-                        fontsize=10, color=color)
+                        fontsize=14, color=color)
 
         legend_variants = [
             Line2D([0], [0], marker=m, color='gray', linestyle='None',
                    markersize=8, label=f'Basis{v}' if v == '' else v)
             for v, m in VARIANT_MARKERS.items()
         ]
-        ax.legend(handles=legend_variants, title='Prompt-Variante', loc='lower right')
-        ax.set_xlabel(f'PC1 ({var_explained[0]:.1f}% Varianz)')
-        ax.set_ylabel(f'PC2 ({var_explained[1]:.1f}% Varianz)')
+        ax.legend(handles=legend_variants, title='Prompt-Variante', loc='lower right',
+                  fontsize=13, title_fontsize=14)
+        ax.set_xlabel(f'PC1 ({var_explained[0]:.1f}% Varianz)', fontsize=17)
+        ax.set_ylabel(f'PC2 ({var_explained[1]:.1f}% Varianz)', fontsize=17)
         ax.set_title(f'{title_prefix}: Semantische Ähnlichkeit der Begründungen (PCA)',
-                     fontweight='bold')
+                     fontweight='bold', fontsize=18)
+        ax.tick_params(axis='both', labelsize=15)
         ax.grid(alpha=0.3)
         plt.tight_layout()
         plt.savefig(os.path.join(save_dir, 'Similarity_PCA_Scatter.png'),
